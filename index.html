@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>티니핑 잡기!</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none;
+    font-family: "Jua", "Cafe24 Ssurround", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  body { background: linear-gradient(180deg, #ffd6ec 0%, #ffeef8 45%, #e6f0ff 100%); color: #6a2c70; }
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; }
+  .screen.on { display: flex; }
+  h1 { font-size: clamp(40px, 9vw, 80px); margin: 0; color: #ff4fa3; text-shadow: 4px 4px 0 #fff, 6px 6px 0 #ffb3d9; letter-spacing: 2px; }
+  .sub { font-size: clamp(18px, 3.5vw, 26px); margin: 0; }
+  .btn { border: none; border-radius: 999px; padding: 18px 34px; font: inherit; font-size: clamp(22px, 4.5vw, 34px); color: #fff; cursor: pointer;
+    box-shadow: 0 6px 0 rgba(0,0,0,.15); transition: transform .1s; min-width: 260px; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
+  .btn small { display: block; font-size: .5em; opacity: .9; }
+  .pink { background: #ff6fb5; } .blue { background: #6fa8ff; } .purple { background: #b48cff; } .gray { background: #b9a7c4; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .parade { display: flex; gap: 8px; }
+  .parade svg, .parade img { width: 64px; height: 64px; animation: bob 1.4s ease-in-out infinite; }
+  .parade > *:nth-child(2n) { animation-delay: .3s; } .parade > *:nth-child(3n) { animation-delay: .6s; }
+  @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-12px) } }
+
+  /* 게임 화면 */
+  #game { justify-content: flex-start; padding: 0; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; z-index: 5; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 8px 18px; font-size: clamp(20px, 4vw, 30px); box-shadow: 0 3px 0 #ffb3d9; }
+  .icon-btn { border: none; background: rgba(255,255,255,.85); border-radius: 50%; width: 52px; height: 52px; font-size: 26px; cursor: pointer; box-shadow: 0 3px 0 #ffb3d9; }
+  #field { position: absolute; inset: 0; overflow: hidden; }
+  .ping { position: absolute; left: 0; top: 0; will-change: transform; cursor: pointer; padding: 10px; }
+  .ping svg, .ping img { width: 100%; height: 100%; display: block; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(150,60,120,.25)); object-fit: contain; }
+  .ping .name { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); white-space: nowrap; background: #fff; border-radius: 99px; padding: 2px 10px; font-size: 16px; color: #d6338a; pointer-events: none; }
+  .ping.caught { transition: transform .45s ease-in, opacity .45s; opacity: 0; }
+  .fx { position: absolute; pointer-events: none; font-size: 30px; animation: pop .9s ease-out forwards; z-index: 4; }
+  @keyframes pop { 0% { transform: translate(0,0) scale(.5); opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(1.2); opacity: 0 } }
+  .say { position: absolute; z-index: 6; pointer-events: none; font-size: clamp(26px, 6vw, 44px); color: #ff3d9a; text-shadow: 3px 3px 0 #fff; animation: rise 1s ease-out forwards; white-space: nowrap; }
+  @keyframes rise { 0% { transform: translate(-50%, 0) scale(.6); opacity: 0 } 20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1) } 100% { transform: translate(-50%, -70px) scale(1); opacity: 0 } }
+  #banner { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 7; pointer-events: none; }
+  #banner.on { display: flex; }
+  #banner div { font-size: clamp(40px, 10vw, 90px); color: #fff; text-shadow: 0 0 20px #ff4fa3, 4px 4px 0 #ff4fa3; animation: zoom 1.6s ease-out forwards; }
+  @keyframes zoom { 0% { transform: scale(.2) rotate(-10deg) } 30% { transform: scale(1.15) rotate(3deg) } 50% { transform: scale(1) } 100% { transform: scale(1); opacity: 0 } }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-10px) } 75% { transform: translateX(10px) } }
+
+  /* 도감 */
+  #book .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; width: min(900px, 100%); max-height: 65vh; overflow: auto; padding: 6px; }
+  .card { background: #fff; border-radius: 22px; padding: 12px; box-shadow: 0 4px 0 #ffb3d9; }
+  .card svg, .card img { width: 90px; height: 90px; object-fit: contain; }
+  .card.locked svg, .card.locked img { filter: brightness(0) opacity(.25); }
+  .card b { display: block; font-size: 20px; } .card span { font-size: 16px; color: #b0679c; }
+  #resultStars { font-size: 60px; letter-spacing: 6px; }
+</style>
+</head>
+<body>
+
+<!-- 시작 화면 -->
+<section id="home" class="screen on">
+  <div class="parade" id="parade"></div>
+  <h1>티니핑 잡기!</h1>
+  <p class="sub">날아오르는 티니핑을 톡! 눌러서 잡아요 💖</p>
+  <div class="row">
+    <button class="btn pink" data-mode="baby">🍼 아기 모드<small>천천히 · 시간 제한 없음</small></button>
+    <button class="btn blue" data-mode="big">⭐ 언니 모드<small>60초 · 먹구름 조심!</small></button>
+  </div>
+  <div class="row">
+    <button class="btn purple" id="openBook">📖 티니핑 도감</button>
+  </div>
+</section>
+
+<!-- 게임 화면 -->
+<section id="game" class="screen">
+  <div id="field"></div>
+  <div id="hud">
+    <button class="icon-btn" id="homeBtn" title="처음으로">🏠</button>
+    <div class="pill" id="score">💖 0</div>
+    <div class="pill" id="timer" style="display:none">⏰ 60</div>
+    <button class="icon-btn" id="soundBtn" title="소리">🔊</button>
+  </div>
+  <div id="banner"><div></div></div>
+</section>
+
+<!-- 결과 화면 -->
+<section id="result" class="screen">
+  <h1>끝났어요!</h1>
+  <div id="resultStars"></div>
+  <p class="sub" id="resultText"></p>
+  <div class="row">
+    <button class="btn blue" id="again">🔁 한 번 더</button>
+    <button class="btn gray" data-go="home">🏠 처음으로</button>
+  </div>
+</section>
+
+<!-- 도감 -->
+<section id="book" class="screen">
+  <h1 style="font-size:clamp(32px,7vw,56px)">📖 티니핑 도감</h1>
+  <div class="grid" id="bookGrid"></div>
+  <button class="btn gray" data-go="home">🏠 처음으로</button>
+</section>
+
+<script>
+/* ============================================================
+   캐릭터 목록
+   - 그림은 직접 그린 귀여운 동글이 요정이에요.
+   - images 폴더에 "이름.png" (예: images/하츄핑.png)를 넣으면
+     그 그림으로 자동으로 바뀌어요.
+   - 이름·색은 자유롭게 바꾸거나 추가해도 돼요.
+   ============================================================ */
+const PINGS = [
+  { name: '하츄핑', color: '#ff8cc6', dark: '#e0559c', mark: 'heart' },
+  { name: '바로핑', color: '#7cc4ff', dark: '#3d8fd6', mark: 'star' },
+  { name: '아자핑', color: '#ffb36b', dark: '#e07a2a', mark: 'sun' },
+  { name: '차차핑', color: '#ffe066', dark: '#d4a900', mark: 'note' },
+  { name: '라라핑', color: '#c59bff', dark: '#8a5ad6', mark: 'note2' },
+  { name: '해핑',   color: '#ffd24d', dark: '#e09a00', mark: 'sun' },
+  { name: '믿어핑', color: '#8fe3c8', dark: '#3fae8a', mark: 'clover' },
+  { name: '키키핑', color: '#ffa3a3', dark: '#e05a5a', mark: 'flower' },
+];
+const STAR  = { name: '반짝별', special: 'star' };
+const CLOUD = { name: '먹구름', special: 'cloud' };
+
+/* ---------- 그림 만들기 ---------- */
+function markSVG(m, c) {
+  switch (m) {
+    case 'heart':  return `<path d="M50 40 C44 30 32 34 36 43 C38 48 50 54 50 54 C50 54 62 48 64 43 C68 34 56 30 50 40Z" fill="${c}"/>`;
+    case 'star':   return `<path d="M50 30 L54 40 L65 41 L57 48 L59 58 L50 53 L41 58 L43 48 L35 41 L46 40Z" fill="${c}"/>`;
+    case 'sun':    return `<circle cx="50" cy="44" r="7" fill="${c}"/>` + [0,45,90,135,180,225,270,315].map(a=>`<rect x="49" y="31" width="2" height="5" rx="1" fill="${c}" transform="rotate(${a} 50 44)"/>`).join('');
+    case 'note':   return `<path d="M54 32 L54 50 A5 4 0 1 1 51 46 L51 36 L60 34 L60 38Z" fill="${c}"/>`;
+    case 'note2':  return `<path d="M45 34 L60 31 L60 48 A4 3.5 0 1 1 57 45 L57 37 L48 39 L48 51 A4 3.5 0 1 1 45 48Z" fill="${c}"/>`;
+    case 'clover': return [[50,38],[44,44],[56,44],[50,50]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`).join('');
+    case 'flower': return [0,72,144,216,288].map(a=>`<ellipse cx="50" cy="37" rx="4" ry="6" fill="${c}" transform="rotate(${a} 50 44)"/>`).join('') + `<circle cx="50" cy="44" r="3.5" fill="#fff"/>`;
+  }
+  return '';
+}
+function pingSVG(p) {
+  if (p.special === 'star') return `<svg viewBox="0 0 100 100"><path d="M50 6 L62 36 L95 38 L70 59 L78 92 L50 74 L22 92 L30 59 L5 38 L38 36Z" fill="#ffd93b" stroke="#f0a500" stroke-width="3" stroke-linejoin="round"/><circle cx="41" cy="52" r="4" fill="#6a3b00"/><circle cx="59" cy="52" r="4" fill="#6a3b00"/><path d="M43 62 Q50 68 57 62" stroke="#6a3b00" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+  if (p.special === 'cloud') return `<svg viewBox="0 0 100 100"><path d="M25 72 A16 16 0 0 1 22 41 A20 20 0 0 1 58 30 A18 18 0 0 1 84 48 A13 13 0 0 1 78 72Z" fill="#8d8a9e" stroke="#6b6880" stroke-width="3"/><path d="M38 54 l6 -4 M44 54 l-6 -4 M58 54 l6 -4 M64 54 l-6 -4" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M44 64 Q51 59 58 64" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M40 78 l-4 10 M55 78 l-4 10 M70 78 l-4 10" stroke="#7fb6ff" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const c = p.color, d = p.dark;
+  return `<svg viewBox="0 0 100 100">
+    <ellipse cx="22" cy="58" rx="12" ry="8" fill="#fff" opacity=".9" transform="rotate(-25 22 58)"/>
+    <ellipse cx="78" cy="58" rx="12" ry="8" fill="#fff" opacity=".9" transform="rotate(25 78 58)"/>
+    <path d="M50 22 Q46 12 40 8" stroke="${d}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M40 9 C37 4 31 6 33 10 C34 12 40 15 40 15 C40 15 45 11 45 9 C45 5 41 5 40 9Z" fill="${d}"/>
+    <circle cx="50" cy="58" r="34" fill="${c}" stroke="${d}" stroke-width="3"/>
+    <ellipse cx="40" cy="40" rx="10" ry="6" fill="#fff" opacity=".35"/>
+    ${markSVG(p.mark, d)}
+    <ellipse cx="38" cy="62" rx="6.5" ry="8" fill="#3a1d3f"/><ellipse cx="62" cy="62" rx="6.5" ry="8" fill="#3a1d3f"/>
+    <circle cx="40" cy="59" r="2.6" fill="#fff"/><circle cx="64" cy="59" r="2.6" fill="#fff"/>
+    <circle cx="36" cy="65" r="1.2" fill="#fff"/><circle cx="60" cy="65" r="1.2" fill="#fff"/>
+    <ellipse cx="28" cy="72" rx="5" ry="3" fill="#ff5c9a" opacity=".45"/><ellipse cx="72" cy="72" rx="5" ry="3" fill="#ff5c9a" opacity=".45"/>
+    <path d="M45 73 Q50 78 55 73" stroke="#3a1d3f" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="38" cy="91" rx="7" ry="4" fill="${d}"/><ellipse cx="62" cy="91" rx="7" ry="4" fill="${d}"/>
+  </svg>`;
+}
+// images/이름.png 가 있으면 그걸 쓰고, 없으면 그린 그림을 써요
+const customImg = {};
+PINGS.forEach(p => { const im = new Image(); im.onload = () => { customImg[p.name] = im.src; refreshParade(); }; im.src = `images/${p.name}.png`; });
+function art(p) { return customImg[p.name] ? `<img src="${customImg[p.name]}" alt="${p.name}">` : pingSVG(p); }
+
+/* ---------- 소리 ---------- */
+let soundOn = true, actx;
+function beep(notes, type = 'sine', len = .12) {
+  if (!soundOn) return;
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  const t0 = actx.currentTime;
+  notes.forEach((f, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t0 + i * len);
+    g.gain.exponentialRampToValueAtTime(.25, t0 + i * len + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + i * len + len * 1.6);
+    o.connect(g).connect(actx.destination); o.start(t0 + i * len); o.stop(t0 + i * len + len * 1.8);
+  });
+}
+let koVoice = null;
+function pickVoice() { const v = speechSynthesis.getVoices(); koVoice = v.find(x => x.lang && x.lang.startsWith('ko')) || null; }
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+let lastSpeak = 0;
+function speak(text) {
+  if (!soundOn || !('speechSynthesis' in window)) return;
+  const now = performance.now(); if (now - lastSpeak < 700) return; lastSpeak = now;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.05; u.pitch = 1.5;
+  if (koVoice) u.voice = koVoice;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- 저장 (도감) ---------- */
+const LS = (() => { try { localStorage.setItem('_t', '1'); return localStorage; } catch (e) { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } }; } })();
+const store = JSON.parse(LS.getItem('pingBook') || '{}');
+function save() { LS.setItem('pingBook', JSON.stringify(store)); }
+
+/* ---------- 화면 전환 ---------- */
+const $ = s => document.querySelector(s);
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (id === 'book') drawBook(); }
+function refreshParade() { $('#parade').innerHTML = PINGS.slice(0, 5).map(art).join(''); }
+refreshParade();
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { beep([660]); show(b.dataset.go); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => start(b.dataset.mode));
+$('#openBook').onclick = () => { beep([660, 880]); show('book'); };
+$('#again').onclick = () => start(mode);
+$('#homeBtn').onclick = () => { stop(); show('home'); };
+$('#soundBtn').onclick = () => { soundOn = !soundOn; $('#soundBtn').textContent = soundOn ? '🔊' : '🔈'; if (!soundOn) speechSynthesis?.cancel(); };
+
+function drawBook() {
+  $('#bookGrid').innerHTML = PINGS.map(p => {
+    const n = store[p.name] || 0;
+    return `<div class="card ${n ? '' : 'locked'}">${art(p)}<b>${n ? p.name : '???'}</b><span>${n ? n + '번 잡았어요' : '아직 못 만났어요'}</span></div>`;
+  }).join('');
+}
+
+/* ---------- 게임 ---------- */
+const MODES = {
+  baby: { time: 0,  maxOn: 4, spawn: 1300, speed: [45, 70],  size: .26, maxSize: 170, cloud: 0,   star: .06 },
+  big:  { time: 60, maxOn: 7, spawn: 650,  speed: [90, 150], size: .19, maxSize: 120, cloud: .18, star: .05 },
+};
+let mode, cfg, ents = [], score = 0, caught = 0, timeLeft, running = false, lastT, spawnAcc, raf, timerId;
+const field = $('#field');
+
+function start(m) {
+  mode = m; cfg = MODES[m];
+  stop(); field.innerHTML = ''; ents = [];
+  score = 0; caught = 0; spawnAcc = 0; timeLeft = cfg.time;
+  updateHud();
+  $('#timer').style.display = cfg.time ? '' : 'none';
+  show('game'); beep([523, 659, 784], 'triangle');
+  speak(m === 'baby' ? '티니핑을 잡아요!' : '시작!');
+  running = true; lastT = performance.now(); raf = requestAnimationFrame(loop);
+  if (cfg.time) timerId = setInterval(() => {
+    timeLeft--; updateHud();
+    if (timeLeft <= 5 && timeLeft > 0) beep([880], 'square', .08);
+    if (timeLeft <= 0) finish();
+  }, 1000);
+}
+function stop() { running = false; cancelAnimationFrame(raf); clearInterval(timerId); }
+
+function updateHud() {
+  $('#score').textContent = (mode === 'baby' ? '💖 ' : '⭐ ') + score;
+  $('#timer').textContent = '⏰ ' + timeLeft;
+}
+
+function pickKind() {
+  const r = Math.random();
+  if (r < cfg.cloud) return CLOUD;
+  if (r < cfg.cloud + cfg.star) return STAR;
+  return PINGS[Math.floor(Math.random() * PINGS.length)];
+}
+
+function spawn() {
+  const W = field.clientWidth, H = field.clientHeight;
+  const size = Math.min(cfg.maxSize, W * cfg.size, H * .3);
+  const kind = pickKind();
+  const el = document.createElement('div');
+  el.className = 'ping';
+  el.style.width = el.style.height = size + 'px';
+  el.innerHTML = art(kind) + (mode === 'baby' && !kind.special ? `<div class="name">${kind.name}</div>` : '');
+  // 진행 시간이 길수록 언니 모드는 조금씩 빨라져요
+  const boost = mode === 'big' ? 1 + (cfg.time - timeLeft) / 60 : 1;
+  const e = { el, kind, size, x: Math.random() * (W - size), y: H + 10,
+    vy: (cfg.speed[0] + Math.random() * (cfg.speed[1] - cfg.speed[0])) * boost,
+    phase: Math.random() * 6.28, wob: 20 + Math.random() * 30, alive: true };
+  el.addEventListener('pointerdown', ev => { ev.preventDefault(); hit(e); });
+  field.appendChild(el); ents.push(e);
+}
+
+function loop(t) {
+  if (!running) return;
+  const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
+  spawnAcc += dt * 1000;
+  const interval = mode === 'big' ? cfg.spawn * (1 - (cfg.time - timeLeft) / 150) : cfg.spawn;
+  if (spawnAcc > interval && ents.filter(e => e.alive).length < cfg.maxOn) { spawnAcc = 0; spawn(); }
+  const W = field.clientWidth;
+  ents.forEach(e => {
+    if (!e.alive) return;
+    e.y -= e.vy * dt; e.phase += dt * 2;
+    const x = Math.max(0, Math.min(W - e.size, e.x + Math.sin(e.phase) * e.wob));
+    e.cx = x; e.el.style.transform = `translate(${x}px, ${e.y}px) rotate(${Math.sin(e.phase * 1.3) * 8}deg)`;
+    if (e.y < -e.size - 20) { e.alive = false; e.el.remove(); }
+  });
+  ents = ents.filter(e => e.alive || e.el.isConnected);
+  raf = requestAnimationFrame(loop);
+}
+
+function burst(x, y, chars) {
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('div'); s.className = 'fx';
+    s.textContent = chars[i % chars.length];
+    const a = Math.random() * 6.28, d = 60 + Math.random() * 80;
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    field.appendChild(s); setTimeout(() => s.remove(), 900);
+  }
+}
+function sayAt(x, y, text) {
+  const s = document.createElement('div'); s.className = 'say'; s.textContent = text;
+  s.style.left = x + 'px'; s.style.top = y + 'px';
+  field.appendChild(s); setTimeout(() => s.remove(), 1000);
+}
+function banner(text) {
+  const b = $('#banner'); b.innerHTML = `<div>${text}</div>`; b.classList.add('on');
+  setTimeout(() => b.classList.remove('on'), 1600);
+}
+
+function hit(e) {
+  if (!e.alive || !running) return;
+  e.alive = false;
+  const cx = e.cx + e.size / 2, cy = e.y + e.size / 2;
+  const k = e.kind;
+  if (k.special === 'cloud') {
+    score = Math.max(0, score - 2); beep([300, 200], 'sawtooth', .15);
+    burst(cx, cy, ['💧', '☁️']); sayAt(cx, cy - 20, '앗! -2');
+    $('#field').classList.add('shake'); setTimeout(() => $('#field').classList.remove('shake'), 400);
+  } else if (k.special === 'star') {
+    score += mode === 'baby' ? 1 : 5; beep([784, 988, 1175, 1568], 'triangle', .08);
+    burst(cx, cy, ['⭐', '✨', '🌟']); sayAt(cx, cy - 20, mode === 'baby' ? '반짝반짝!' : '+5 반짝!');
+    speak('반짝반짝!');
+  } else {
+    score += 1; caught++;
+    store[k.name] = (store[k.name] || 0) + 1; save();
+    beep([659, 880, 1047], 'sine', .09);
+    burst(cx, cy, ['💖', '💗', '✨', '💕']);
+    sayAt(cx, cy - 20, k.name + '!');
+    speak(k.name + ' 잡았다!');
+    if (mode === 'baby' && caught % 10 === 0) setTimeout(() => { banner('🎉 참 잘했어요! 🎉'); beep([523, 659, 784, 1047, 784, 1047], 'triangle', .12); speak('참 잘했어요!'); }, 300);
+  }
+  updateHud();
+  e.el.classList.add('caught');
+  e.el.style.transform = `translate(${e.cx}px, ${e.y - 60}px) scale(1.6) rotate(360deg)`;
+  setTimeout(() => e.el.remove(), 450);
+}
+
+function finish() {
+  stop();
+  const stars = score >= 40 ? 3 : score >= 20 ? 2 : 1;
+  const prevBest = JSON.parse(LS.getItem('pingBest') || '0');
+  const isBest = score > prevBest;
+  if (isBest) LS.setItem('pingBest', score);
+  $('#resultStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('#resultText').innerHTML = `${score}점! 티니핑 ${caught}마리를 잡았어요 💖<br>${isBest ? '🏆 최고 기록이에요!' : '최고 기록: ' + prevBest + '점'}`;
+  beep([523, 659, 784, 1047], 'triangle', .14);
+  speak(isBest ? '최고 기록이에요! 대단해요!' : '참 잘했어요!');
+  show('result');
+}
+</script>
+</body>
+</html>
